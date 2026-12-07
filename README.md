@@ -36,47 +36,78 @@ Skillbox 像一个 **Agent Skills Package Manager**，把散落在各 Agent 目�
 在任意 Skill 仓库目录下执行（Node.js ≥ 20）：
 
 ```bash
-npx skillbox
+npx @skillbox/cli
 ```
 
-首次运行会自动执行入门引导（仅需即可完成首次使用，无需额外阅读文档）：
+首次运行会自动执行入门引导（无需额外阅读文档）：
 
-1. **Step 1 · Detect** —— 检测本机 Claude Code / Codex
-2. **Step 2 · Import** —— 扫描并导入既有 Skills（可跳过）
-3. **Step 3 · Sync** —— 生成 manifest 与 lockfile，建立 canonical library，链接到 Agents
+1. **Step 1 · Detect agents** —— 检测本机已安装的 Agent
+2. **Step 2 · Scan existing skills** —— 扫描既有 Skills，并询问是否导入
+3. **Step 3 · Connect GitHub** —— 可跳过，之后随时用 `skillbox connect` 连接
 
 之后进入主菜单：`My Skills / Agents / Import Existing Skills / Create Skill / Open Web UI / Settings / Exit`。
 
 ### 命令速查表
 
-直接使用 CLI 子命令（所有命令行为与交互菜单一致）：
+直接使用 CLI 子命令（所有命令行为与交互菜单一致）。下表由 CLI 源码生成，
+`pnpm --filter @skillbox/cli docs:sync` 重新生成；测试会阻止它漂移。
+
+<!-- BEGIN: command-reference -->
 
 ```text
-skillbox                启动交互菜单（无参数时）
-skillbox list           列出当前仓库所有 Skill          （--json 输出 JSON）
-skillbox agents          检测已配置的 Agent 及 Skill 数  （--json 输出 JSON）
-skillbox create <name>   创建新 Skill（-d 描述）
-skillbox remove <name>   移除 Skill（-f 同时删除文件）
-skillbox enable <name>   -a <agent>   为指定 Agent 启用 Skill
-skillbox disable <name>  -a <agent>   为指定 Agent 停用 Skill
-skillbox install         安装/恢复仓库（reconcile Skill 与 Agent 链接）
-skillbox install --frozen-lockfile  校验 lockfile 与 manifest 一致，不一致则失败退出
-skillbox install --ci     与 --frozen-lockfile 相同，适用于 CI（无交互）
-skillbox status           完整仓库状态（Repository/Skills/Agents/Git）
-skillbox sync             一键同步：Scan → Detect → Secret Scan → Pull → Resolve → Commit → Push
-skillbox pull             拉取远端并重新 reconcile 本地 Skills / lockfile
-skillbox push             推送本地变更到远端（需先 connect）
-skillbox connect          通过 GitHub Device Flow 授权并关联远端仓库
-skillbox disconnect       移除本地 GitHub 授权信息（不改远端）
-skillbox web              启动本地 Web UI（默认 http://127.0.0.1:43821）
-skillbox -v, --version    显示版本
+skillbox list                          List every skill in the current repository
+skillbox agents                        Detect the configured agents and their skill counts
+skillbox create <name>                 Scaffold a new skill and register it with the repository
+skillbox remove <name>                 Remove a skill (config only by default)
+skillbox enable <name>                 Enable a skill for an agent
+skillbox disable <name>                Disable a skill for an agent
+skillbox install                       Install/restore the repository (reconcile skills and agent links; --frozen-lockfile never touches skillbox.lock)
+skillbox adopt                         Adopt existing agent skills into the personal library (<home>/personal); idempotent
+skillbox status                        Show the full repository status (Repository, Skills, Agents, Git remote state)
+skillbox sync                          Sync skills: Scan → Detect → Secret Scan → Pull → Resolve → Commit → Push
+skillbox pull                          Fetch + merge remote changes, then reconcile and regenerate the lockfile
+skillbox push                          Push local commits to the remote (requires a connected GitHub account)
+skillbox connect                       Connect a GitHub account via Device Flow so Git Sync can push
+skillbox disconnect                    Disconnect GitHub — removes only local credentials and connection metadata
+skillbox migrate                       Migrate skillbox.yaml / skillbox.lock / config.json to the current schema versions
+skillbox rollback [id]                 List recoverable backups, or restore one with `skillbox rollback <id>`
+skillbox recover                       List operations interrupted mid-write that block further mutations, or resolve one
+skillbox doctor                        Diagnose the environment and repository (git, node, config, manifest/lockfile, agents, links, credentials)
+skillbox search [query]                Search the skill marketplace (skills.sh + GitHub); empty query shows popular skills
+skillbox add <source>                  Add a skill from the marketplace: resolve → risk-pattern review → pick agent → install
+skillbox outdated                      Compare installed revisions against the latest upstream (M16.1)
+skillbox update [name]                 Update a managed skill to the latest upstream revision (M16.2); with no [name], updates every outdated managed skill. Agent links are preserved.
+skillbox cache                         Manage the skillbox download cache
+skillbox cache clean                   Remove all cached skill downloads
+skillbox fork <name>                   Fork a managed skill into the repository (M17.1): copy the runtime, snapshot the base revision, keep upstream tracking
+skillbox vendor <name>                 Vendor a managed or forked skill (M18): localize the runtime and clear upstream tracking
+skillbox edit <name>                   Open a skill in your editor (M17.2); editing a managed skill converts it to a fork
+skillbox diff <name>                   Show local changes (M19.4): managed → current vs latest; forked → base/local/upstream
+skillbox merge <name>                  Merge upstream changes into a fork (M20, 3-way); --continue finishes a resolved merge, --abort restores the pre-merge state
+skillbox fleet                         Orchestrate skillbox install/update/status across remote hosts over SSH
+skillbox fleet list                    List the hosts configured in .skillbox/fleet.yaml
+skillbox fleet host                    Add, edit, or remove hosts in .skillbox/fleet.yaml
+skillbox fleet host add <name> <host>  Add a host to .skillbox/fleet.yaml
+skillbox fleet host edit <name>        Edit a host in .skillbox/fleet.yaml
+skillbox fleet host remove <name>      Remove a host from .skillbox/fleet.yaml
+skillbox fleet install                 Run `skillbox install` on the selected fleet hosts over SSH
+skillbox fleet update [name]           Run `skillbox update` on the selected fleet hosts over SSH; with [name], updates only that managed skill
+skillbox fleet status                  Run `skillbox status` on the selected fleet hosts over SSH
+skillbox fleet sync                    Run `skillbox sync --multi-device` on the selected fleet hosts over SSH — each host must already be `skillbox connect`-ed
+skillbox fleet ping                    Probe SSH connectivity to the selected fleet hosts without running skillbox
+skillbox fleet remove <name>           Remove a skill (config only by default) on the selected fleet hosts over SSH
+skillbox fleet enable <name>           Enable a skill for an agent on the selected fleet hosts over SSH
+skillbox fleet disable <name>          Disable a skill for an agent on the selected fleet hosts over SSH
+skillbox web                           Start the Skillbox web UI (default 127.0.0.1:43821)
 ```
 
-运行 `skillbox --help` 查看完整用法，`skillbox <command> --help` 查看子命令参数。
+<!-- END: command-reference -->
+
+运行 `skillbox --help` 查看参数细节。
 
 ### 多设备指南（Multi-device Restore）
 
-Skillbox 用 Git 作为多设备间的同步通道：仓库里 `skillbox.yaml` + `skillbox.lock` 描述全部 Skills 的期望状态，`npx skillbox install` 在任何一台机器上都能把仓库内容恢复成可用的本地安装。
+Skillbox 用 Git 作为多设备间的同步通道：仓库里 `skillbox.yaml` + `skillbox.lock` 描述全部 Skills 的期望状态，`npx @skillbox/cli install` 在任何一台机器上都能把仓库内容恢复成可用的本地安装。
 
 **首次在一台新设备上使用：**
 
@@ -86,7 +117,7 @@ git clone https://github.com/<you>/<skills-repo>.git
 cd <skills-repo>
 
 # 2) 恢复本地安装：reconcile manifest → 重建 canonical library → 链接到各 Agent
-npx skillbox install
+npx @skillbox/cli install
 ```
 
 `install` 会恢复（restore）以下内容：
@@ -109,7 +140,7 @@ skillbox pull              # 拉取远端他人变更，重新 reconcile 并更�
 skillbox status            # 查看 Skills / Agents / Git 三块状态
 ```
 
-> `sync` 只自动提交 skillbox 管理的路径（`skillbox.yaml` / `skillbox.lock` / `skills/` / `.skillbox/`），
+> `sync` 只自动提交 skillbox 管理的路径（`skillbox.yaml` / `skillbox.lock` / `skills/`），
 > 不会碰你在仓库里手动添加的其他文件。推送到远端前要求 GitHub 已连接，否则命令明确报错并提示先运行 `skillbox connect`。
 
 ### 首次使用视角：一个最小例子
@@ -130,34 +161,26 @@ skillbox web
 
 ## Supported Agents
 
-| Agent                    | 适配器                        | 状态             |
-| ------------------------ | ----------------------------- | ---------------- |
-| Claude Code              | `@skillbox/core` 内置 adapter | 已支持           |
-| Codex                    | `@skillbox/core` 内置 adapter | 已支持           |
-| Cursor                   | —                             | 规划中（0.1.1+） |
-| Gemini CLI / OpenCode 等 | —                             | 规划中           |
+默认注册的适配器（由 `@skillbox/core` 的 registry 生成）：
 
-Agent 适配器提供检测（`detect`）、扫描（`scan`）、链接（`link` / `unlink`）能力，
-并上报各自的能力模型（是否支持全局 Skills、symlink、嵌套目录等）。
+<!-- BEGIN: agent-reference -->
+
+| Agent          | Adapter ID |
+| -------------- | ---------- |
+| Claude         | `claude`   |
+| Codex          | `codex`    |
+| Cursor         | `cursor`   |
+| Gemini CLI     | `gemini`   |
+| OpenCode       | `opencode` |
+| Windsurf       | `windsurf` |
+| GitHub Copilot | `copilot`  |
+
+<!-- END: agent-reference -->
 
 ## Features
 
-| 里程碑 | 能力                                                                                                                                                                       |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0     | 项目脚手架：monorepo（pnpm workspace）、TypeScript、CI 三平台矩阵（Linux/macOS/Windows）                                                                                   |
-| M1     | Core Domain：Skill 四状态（managed/forked/local/vendored）+ 六状态（ready/modified/outdated/conflict/missing/broken）领域模型、错误模型                                    |
-| M2     | Filesystem：原子写、路径安全、目录扫描、Skill 校验、symlink 安全、link strategy                                                                                            |
-| M3     | Manifest（`skillbox.yaml`）：schema、确定性命中序列化、增删改                                                                                                              |
-| M4     | Lockfile（`skillbox.lock`）：模式、SHA-256 integrity（跨平台一致）、本地修改检测                                                                                           |
-| M5     | Agent Adapter 框架 + Claude / Codex 适配器（detect/scan/link/unlink）                                                                                                      |
-| M6     | Canonical Library：~/.skillbox/library、symlink 优先 + copy fallback、Import 冲突处理                                                                                      |
-| M7     | Reconcile Engine：安装/恢复幂等、agent assignment、stale 清理、missing/broken 检测                                                                                         |
-| M8     | Basic CLI：`list/agents/create/remove/enable/disable/install/status/web`、exit codes                                                                                       |
-| M9     | 交互菜单（@clack/prompts）：第一步引导（Detect/Import/Sync）、我的 Skills、Agents、Import、Create、Web UI、Settings                                                        |
-| M10    | Web Server（Hono + @hono/node-server）：health/skills/agents/status/reconcile API、端口占用回退、`web --port/--host/--no-open`                                             |
-| M11    | Web 前端（React + Vite + TanStack Query）：Library / Skill Detail / Agents / Create Skill / Settings，静态资源打进 CLI 包（`pnpm build` 后 `npx skillbox web` 免单独安装） |
-
-> 状态模型：每个 Skill 的分状态（`SkillStatus`）由 lockfile 与磁盘内容比对得出；当你在编辑器里改了 Skill 文件，`status` 会显示 `modified`，`skillbox list` 会如实反映。
+能力清单以代码与测试为准：`packages/core/src`、`packages/cli/src`、`apps/web/src`。
+每个 Skill 的状态（`ready/modified/outdated/conflict/missing/broken`）由 lockfile 与磁盘内容比对得出。
 
 ## Installation
 
