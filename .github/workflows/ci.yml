@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 jobs:
@@ -12,6 +12,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # The commit-convention check walks the pushed/PR range.
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -27,6 +30,12 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Commit messages
+        run: pnpm check:commits
+
+      - name: Workspace versions
+        run: pnpm check:versions
 
       - name: Typecheck
         run: pnpm typecheck

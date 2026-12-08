@@ -13,6 +13,8 @@
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @skillbox/testing test",
     "lint": "eslint . && prettier --check .",
+    "check:commits": "node scripts/check-commits.mjs",
+    "check:versions": "node scripts/verify-versions.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "skillbox": "skillbox",

@@ -1,61 +1,22 @@
 # Release readiness
 
-Skillbox is currently prepared as a **private monorepo release candidate**.
-The workspace root stays private by design. Two packages are distributable:
-`@skillbox/core` and `@skillbox/cli`. `@skillbox/shared` is **not** on that list —
-it holds the Web API contract as types only and is `private: true` on purpose,
-because nothing that ships may reference a package the registry does not have
-(`scripts/verify-package.mjs` asserts exactly that). `apps/web` and
-`packages/testing` are private for other reasons (a SPA and a test harness).
+## Automated gates
 
-Both publishable packages are already `"private": false` (the release-metadata
-pass removed that blocker), so `pnpm publish -r` on a `v*` tag would publish
-them today. What still gates a release is external, not a config file: nobody
-has confirmed ownership of the `@skillbox` npm scope, and the version has never
-been chosen. `packages/shared`, `packages/testing`, `apps/web` and the workspace
-root are private, and `packages/shared` is meant to stay that way.
+`pnpm check`（lint + typecheck + test）、`pnpm build`、`pnpm pack:verify`、
+`pnpm release:smoke` 与 `pnpm check:versions` 全部由 CI 执行。脚本定义了发布形态：
+可发布的是 `@skillbox/core` 与 `@skillbox/cli`；`@skillbox/shared` 是 workspace 私有的
+类型契约；CLI 不发布 `.d.ts`。发布顺序是 core → cli。`docs/e2e-acceptance.md`
+保留无法自动化的真实机器验收部分。
 
-## Automated release gates
+## Owner-controlled gates
 
-Run these commands from a clean checkout:
+这些决定需要凭证或仓库外确认，仓库无法检查：
 
-```sh
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-node scripts/verify-package.mjs
-pnpm release:smoke
-```
+1. 确认 `@skillbox` npm scope 与包名的所有权。
+2. 选择发布版本，并同步所有 workspace 包的版本（`pnpm check:versions` 会验证一致性）。
+3. 发布（CI 在 `v*` tag 上执行；`workflow_dispatch` 可 dry-run）。
+4. 在真实机器上完成 `docs/e2e-acceptance.md` 里剩余的跨平台人工验收。
 
-`release:smoke` packs core and CLI, creates a new npm consumer directory with
-its own cache, installs only those tarballs, and verifies the
-installed `skillbox --help` command. It therefore checks package file lists,
-the bin entry, and replacement of workspace dependencies with release
-versions. Because `@skillbox/shared` is not in the consumer's dependency graph,
-this is also the test that proves the CLI runs without the private contract
-package. CI runs the same smoke test after each OS-specific build.
-
-## Owner-controlled publication gates
-
-These decisions require credentials or external confirmation and are not
-automated by the repository:
-
-1. Confirm ownership of the `@skillbox` npm scope and the public package names.
-2. Choose the release version and replace the matching package versions.
-3. Publish in dependency order: core, then CLI (`pnpm publish -r` already walks
-   workspace deps first and skips the four `private: true` packages). There is
-   no `@skillbox/web-server` package — the Hono server still ships inside
-   `@skillbox/cli` (GAP §5) — and `@skillbox/shared` is not published at all:
-   its types are a build-time dependency of the server and the SPA, and
-   `@skillbox/cli` deliberately ships no `.d.ts` so nothing published points at
-   it. If a typed programmatic CLI is ever wanted, that is the decision to
-   revisit here, not a config edit to make quietly.
-4. Run `npm publish --dry-run` with the release account before publishing.
-5. Record the supported Node version and complete the existing manual
-   cross-platform acceptance in `docs/e2e-acceptance.md`.
-
-The publication decision is intentionally separate from the tarball smoke
-test: the latter proves a consumer can install the candidate without exposing
-an unowned package name.
+如果将来需要带类型的 CLI 编程式 API，那是一个需要在此记录的决定，
+不是偷偷改一行 `package.json`。发布决定与 tarball smoke test 是两件事：
+后者只证明消费者能装上候选包。
